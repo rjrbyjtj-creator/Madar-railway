@@ -40,6 +40,9 @@ export async function createLiveToken(
   }
 
   const personaSchema = z.enum(["balanced","friendly","buddy","witty"]);
+  const voiceSchema = z.enum(["Algieba", "Kore"]);
+  const parsedVoice = voiceSchema.safeParse(req.body?.voiceName ?? "Algieba");
+  const voiceName = parsedVoice.success ? parsedVoice.data : "Algieba";
   const parsedPersona = personaSchema.safeParse(req.body?.persona ?? "buddy");
   const persona = parsedPersona.success ? parsedPersona.data : "buddy";
   const personaInstructions = {
@@ -116,7 +119,7 @@ export async function createLiveToken(
             speechConfig: {
               voiceConfig: {
                 prebuiltVoiceConfig: {
-                  voiceName: "Kore",
+                  voiceName,
                 },
               },
             },
