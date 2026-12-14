@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { loginWithPassword } from "../services/auth.service.js";
+import { requestLoginCode, verifyLoginCode } from "../services/login-otp.service.js";
 import { requestRegistrationCode, completeRegistration } from "../services/registration.service.js";
 import {
   completePasswordReset,
@@ -8,6 +9,8 @@ import {
 } from "../services/password-reset.service.js";
 import {
   parseLogin,
+  parseLoginCodeSend,
+  parseLoginCodeVerify,
   parseSendRegisterCode,
   parseVerifyRegister,
   parsePasswordResetSend,
@@ -47,5 +50,18 @@ export async function forgotVerifyCode(req: Request, res: Response): Promise<voi
 export async function forgotReset(req: Request, res: Response): Promise<void> {
   const input = parsePasswordResetComplete(req.body);
   const result = await completePasswordReset(input);
+  res.json({ ok: true, ...result });
+}
+
+/** POST /auth/login/send-code { identifier, channel } */
+export async function loginCodeSend(req: Request, res: Response): Promise<void> {
+  const input = parseLoginCodeSend(req.body);
+  const result = await requestLoginCode(input);
+  res.json({ ok: true, ...result });
+}
+/** POST /auth/login/verify-code { identifier, channel, code, remember } */
+export async function loginCodeVerify(req: Request, res: Response): Promise<void> {
+  const input = parseLoginCodeVerify(req.body);
+  const result = await verifyLoginCode(input);
   res.json({ ok: true, ...result });
 }
