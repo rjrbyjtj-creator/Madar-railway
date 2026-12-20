@@ -64,7 +64,11 @@ export function createApp() {
     });
   });
 
-  // Public, read-only MCP connector for ChatGPT plus a small website test API.\n  app.use("/mcp", mcpRouter);\n  app.use("/plugin", pluginRouter);\n\n  // Route each API request to one node only; the peer skips re-routing.
+  // Public, read-only MCP connector for ChatGPT plus a small website test API.
+  app.use("/mcp", mcpRouter);
+  app.use("/plugin", pluginRouter);
+
+  // Route each API request to one node only; the peer skips re-routing.
   app.use("/api", loadBalancerProxy);
   app.use("/api", (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
