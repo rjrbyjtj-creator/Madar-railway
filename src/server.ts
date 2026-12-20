@@ -20,7 +20,10 @@ async function shutdown(signal: string, server: Server): Promise<void> {
   const forceExit = setTimeout(() => process.exit(1), 10_000);
   forceExit.unref();
 
-  server.close();
+  const serverClosed = new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+  await serverClosed;
   await mongoose.connection.close();
 
   process.exit(0);
