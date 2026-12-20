@@ -46,8 +46,8 @@ const SUPPORTED_LEGACY_VERSIONS = [
 ] as const;
 const MODERN_VERSION = "2026-07-28";
 
-let lastChatGPTCallAt: string | null = null;
-let lastChatGPTTool: string | null = null;
+let lastMcpCallAt: string | null = null;
+let lastMcpTool: string | null = null;
 let lastWebsiteTestAt: string | null = null;
 
 const TOOL_DEFINITIONS = [
@@ -202,8 +202,8 @@ function getPluginStatus() {
     scope: "connection-diagnostics-only",
     personalDataAccess: false,
     writeActionsEnabled: false,
-    lastChatGPTCallAt,
-    lastChatGPTTool,
+    lastMcpCallAt,
+    lastMcpTool,
     lastWebsiteTestAt,
     serverTime: new Date().toISOString(),
   };
@@ -213,8 +213,8 @@ function getToolResult(name: string, args: unknown): { content: { type: "text"; 
   const input = isRecord(args) ? args : {};
 
   if (name === "get_connection_status") {
-    lastChatGPTCallAt = new Date().toISOString();
-    lastChatGPTTool = name;
+    lastMcpCallAt = new Date().toISOString();
+    lastMcpTool = name;
     const status = getPluginStatus();
     return {
       content: [{
@@ -240,8 +240,8 @@ function getToolResult(name: string, args: unknown): { content: { type: "text"; 
       };
     }
 
-    lastChatGPTCallAt = new Date().toISOString();
-    lastChatGPTTool = name;
+    lastMcpCallAt = new Date().toISOString();
+    lastMcpTool = name;
     return {
       content: [{
         type: "text",
