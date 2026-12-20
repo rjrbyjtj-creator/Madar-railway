@@ -13,10 +13,10 @@ The MCP endpoint supports the current stateless protocol revision `2026-07-28` a
 ## Tools exposed to ChatGPT
 
 ### `get_connection_status`
-Returns the current connector status, active tool names, and whether account data or write operations are enabled. Calling it records the time of the last external ChatGPT tool call.
+Returns the current connector status, active tool names, and whether account data or write operations are enabled. Calling it records the time of the last MCP tool call. Because this no-auth prototype does not authenticate clients, the server cannot prove that the caller was ChatGPT.
 
 ### `echo_test`
-Accepts a `message` string (1–600 characters), returns it with a server timestamp, and does not save it. Calling it records the time of the last external ChatGPT tool call.
+Accepts a `message` string (1–600 characters), returns it with a server timestamp, and does not save it. Calling it records the time of the last MCP tool call. Because this no-auth prototype does not authenticate clients, the server cannot prove that the caller was ChatGPT.
 
 Both tools are marked read-only. No user profile, chat history, school records, files, or account mutations are exposed in this prototype.
 
@@ -28,7 +28,7 @@ Both tools are marked read-only. No user profile, chat history, school records, 
 4. Set the server URL to the MCP endpoint above (include `/mcp`).
 5. Choose **No authentication** for this prototype, review the permissions warning, and create/install the connection.
 6. Start a new conversation, select the REPLIK connector, then ask it to run `get_connection_status` or send a short `echo_test` message.
-7. Open the REPLIK chat page and select **اتصال‌ها → تست اتصال ChatGPT**. The status card will show the time of the first call received from ChatGPT.
+7. Open the REPLIK chat page and select **اتصال‌ها → تست اتصال ChatGPT**. The status card will show the time of the latest MCP tool call (the no-auth prototype does not identify which MCP client called it).
 
 ChatGPT account and workspace policies determine whether custom MCP servers can be added. If the custom-server option is not available in the account, the code is still deployed as an endpoint, but the ChatGPT-side installation must wait until the account supports it.
 
