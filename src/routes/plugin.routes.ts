@@ -4,6 +4,25 @@ import { rateLimit } from "express-rate-limit";
 type JsonRpcId = string | number | null;
 type JsonRecord = Record<string, unknown>;
 
+const ALLOWED_BROWSER_ORIGINS = new Set([
+  "https://rjrbyjtj-creator.github.io",
+]);
+
+function rejectUntrustedOrigin(req: Request, res: Response): boolean {
+  const origin = req.get("Origin");
+  // ChatGPT's server-to-server MCP calls normally have no browser Origin.
+  if (!origin || ALLOWED_BROWSER_ORIGINS.has(origin)) return false;
+
+  res
+    .setHeader("Cache-Control", "no-store")
+    .status(403)
+    .json({
+      error: "ORIGIN_NOT_ALLOWED",
+      message: "This origin is not allowed to access the REPLIK connector.",
+    });
+  return true;
+}
+
 const SERVER_INFO = {
   name: "REPLIK Madar Connector",
   version: "0.1.0",
@@ -244,6 +263,7 @@ function getToolResult(name: string, args: unknown): { content: { type: "text"; 
 }
 
 mcpRouter.post("/", mcpRateLimit, (req: Request, res: Response) => {
+  if (rejectUntrustedOrigin(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
 
   const body: unknown = req.body;
@@ -331,7 +351,8 @@ mcpRouter.post("/", mcpRateLimit, (req: Request, res: Response) => {
   sendRpcError(res, id, -32601, "Method not found: " + method);
 });
 
-mcpRouter.get("/", (_req: Request, res: Response) => {
+mcpRouter.get("/", (req: Request, res: Response) => {
+  if (rejectUntrustedOrigin(req, res)) return;
   res
     .setHeader("Allow", "POST")
     .setHeader("Cache-Control", "no-store")
