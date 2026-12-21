@@ -9,6 +9,7 @@ import { requestLogger } from "./middlewares/requestLogger.js";
 import { loadBalancerProxy } from "./middlewares/loadBalancer.js";
 import { apiRouter } from "./routes/index.js";
 import { mcpRouter, pluginRouter } from "./routes/plugin.routes.js";
+import { verifyPeerHealthRequest } from "./utils/peer-health.js";
 
 const EXTRA_ORIGINS = ["https://rjrbyjtj-creator.github.io"];
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
