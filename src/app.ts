@@ -12,6 +12,8 @@ import { mcpRouter, pluginRouter } from "./routes/plugin.routes.js";
 import { verifyPeerHealthRequest } from "./utils/peer-health.js";
 
 const EXTRA_ORIGINS = ["https://rjrbyjtj-creator.github.io"];
+// Tauri v2 desktop WebView origins (Windows and macOS/Linux).
+const DESKTOP_ORIGINS = new Set(["http://tauri.localhost", "tauri://localhost"]);
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const clusterFingerprint = createHash("sha256")
   .update(env.MONGODB_URI + "|" + env.TURSO_DATABASE_URL + "|" + env.JWT_SECRET)
@@ -19,6 +21,7 @@ const clusterFingerprint = createHash("sha256")
   .slice(0, 16);
 
 function isAllowedOrigin(origin: string): boolean {
+  if (DESKTOP_ORIGINS.has(origin)) return true;
   if (EXTRA_ORIGINS.includes(origin)) return true;
   if (env.clientOrigins.includes(origin)) return true;
   if (env.isProduction) return false;
