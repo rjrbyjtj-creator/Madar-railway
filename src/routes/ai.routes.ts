@@ -10,9 +10,9 @@ import {
 } from "../controllers/ai.controller.js";
 import { getSharedConversation, createConversationShare } from "../controllers/share.controller.js";
 import { synthesizeSpeech } from "../controllers/speech.controller.js";
-import { createLiveToken, saveVoiceTurn } from "../controllers/live.controller.js";
+import { createLiveToken, saveVoiceTurn, heartbeatLiveSession, closeLiveSession } from "../controllers/live.controller.js";
 import { requireAuth } from "../middlewares/auth.js";
-import { aiChatLimiter, aiSpeechLimiter, aiLiveTokenLimiter, aiVoiceTurnLimiter } from "../middlewares/rateLimit.js";
+import { aiChatLimiter, aiSpeechLimiter, aiLiveTokenLimiter, aiVoiceTurnLimiter, aiLiveSessionLimiter } from "../middlewares/rateLimit.js";
 
 export const aiRouter = Router();
 
@@ -27,4 +27,6 @@ aiRouter.post("/documents", requireAuth, aiChatLimiter, express.raw({ type: "app
 aiRouter.post("/chat", requireAuth, aiChatLimiter, chatWithAI);
 aiRouter.post("/speech", requireAuth, aiSpeechLimiter, synthesizeSpeech);
 aiRouter.post("/voice/token", requireAuth, aiLiveTokenLimiter, createLiveToken);
+aiRouter.post("/voice/session/heartbeat", requireAuth, aiLiveSessionLimiter, heartbeatLiveSession);
+aiRouter.post("/voice/session/close", requireAuth, aiLiveSessionLimiter, closeLiveSession);
 aiRouter.post("/voice/turn", requireAuth, aiVoiceTurnLimiter, saveVoiceTurn);
