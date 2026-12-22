@@ -82,6 +82,7 @@ export async function generateHuggingFaceReply(
     userId?: mongoose.Types.ObjectId;
     localDate?: string;
     studentProfileContext?: string;
+    orbitInstruction?: string;
   },
   modelId: typeof HUGGINGFACE_MODEL_IDS[number],
 ): Promise<{ text: string; planProposal?: PlannerProposal; planDeletionProposal?: PlannerDeletionProposal }> {
@@ -118,6 +119,7 @@ export async function generateHuggingFaceReply(
     student.plannerContext ?? "",
     student.availableFilesContext ?? "",
     student.articleWriterContext ?? "",
+    student.orbitInstruction ?? "",
     persona[student.persona ?? "buddy"],
     student.name ? "نام دانش‌آموز: " + student.name + "." : "",
   ].filter(Boolean).join("\n");
