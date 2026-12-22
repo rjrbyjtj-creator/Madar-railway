@@ -9,7 +9,7 @@ import {
   toggleConversationPin,
 } from "../controllers/ai.controller.js";
 import { getSharedConversation, createConversationShare } from "../controllers/share.controller.js";
-import { synthesizeSpeech } from "../controllers/speech.controller.js";
+import { synthesizeSpeech, transcribeSpeech } from "../controllers/speech.controller.js";
 import { createLiveToken, saveVoiceTurn, heartbeatLiveSession, closeLiveSession } from "../controllers/live.controller.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { aiChatLimiter, aiSpeechLimiter, aiLiveTokenLimiter, aiVoiceTurnLimiter, aiLiveSessionLimiter } from "../middlewares/rateLimit.js";
@@ -26,6 +26,7 @@ aiRouter.post("/conversations/:id/share", requireAuth, createConversationShare);
 aiRouter.post("/documents", requireAuth, aiChatLimiter, express.raw({ type: "application/pdf", limit: "15mb" }), uploadChatDocument);
 aiRouter.post("/chat", requireAuth, aiChatLimiter, chatWithAI);
 aiRouter.post("/speech", requireAuth, aiSpeechLimiter, synthesizeSpeech);
+aiRouter.post("/transcribe", requireAuth, aiSpeechLimiter, express.raw({ type: ["audio/webm", "audio/wav", "audio/ogg", "audio/mp4", "audio/mpeg"], limit: "8mb" }), transcribeSpeech);
 aiRouter.post("/voice/token", requireAuth, aiLiveTokenLimiter, createLiveToken);
 aiRouter.post("/voice/session/heartbeat", requireAuth, aiLiveSessionLimiter, heartbeatLiveSession);
 aiRouter.post("/voice/session/close", requireAuth, aiLiveSessionLimiter, closeLiveSession);
