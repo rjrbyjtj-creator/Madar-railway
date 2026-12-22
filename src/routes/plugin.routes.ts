@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
+import { calculateQuadraticRoots, computeStatistics, convertLearningUnits } from "../services/education-mcp-tools.js";
 
 type JsonRpcId = string | number | null;
 type JsonRecord = Record<string, unknown>;
@@ -32,8 +33,10 @@ const SERVER_INFO = {
 
 const SERVER_INSTRUCTIONS = [
   "You are connected to the REPLIK/Madar site connector.",
-  "The first version intentionally exposes only connection diagnostics and a non-persistent echo test.",
-  "Do not claim that a user account, personal study data, or private records are connected; those tools are not enabled.",
+  "This connector exposes public connection diagnostics and pure educational computation tools only.",
+  "No user account, private study records, files, chat history, or write actions are exposed.",
+  "Use calculate_quadratic_roots for bounded quadratic equations, compute_statistics for a supplied numeric sample, and convert_learning_units for supported school units.",
+  "These tools perform deterministic calculations only; explain the result in the context of the student's question and check units.",
   "Use get_connection_status when the user asks whether the REPLIK connector is online.",
   "Use echo_test only to verify the connector or echo a short test message.",
 ].join(" ");
@@ -66,6 +69,52 @@ const TOOL_DEFINITIONS = [
       destructiveHint: false,
       openWorldHint: false,
     },
+  },
+  {
+    name: "calculate_quadratic_roots",
+    title: "Solve a quadratic equation",
+    description: "Solve ax² + bx + c = 0 for finite, bounded coefficients. Returns the discriminant and real or complex roots, with no persistent side effects.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        a: { type: "number", description: "Coefficient of x²; must not be zero." },
+        b: { type: "number", description: "Coefficient of x." },
+        c: { type: "number", description: "Constant coefficient." },
+      },
+      required: ["a", "b", "c"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "compute_statistics",
+    title: "Calculate descriptive statistics",
+    description: "Calculate count, mean, median, minimum, maximum, population variance and standard deviation for a supplied numeric sample of at most 1000 values.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        values: { type: "array", minItems: 1, maxItems: 1000, items: { type: "number" }, description: "Finite numeric values supplied by the user." },
+      },
+      required: ["values"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "convert_learning_units",
+    title: "Convert school units",
+    description: "Convert a numeric quantity between supported length, mass, time, speed, volume, energy and pressure units.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        value: { type: "number" },
+        from: { type: "string", enum: ["m", "cm", "mm", "km", "kg", "g", "mg", "s", "min", "h", "m/s", "km/h", "L", "mL", "J", "kJ", "Pa", "kPa"] },
+        to: { type: "string", enum: ["m", "cm", "mm", "km", "kg", "g", "mg", "s", "min", "h", "m/s", "km/h", "L", "mL", "J", "kJ", "Pa", "kPa"] },
+      },
+      required: ["value", "from", "to"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "echo_test",
@@ -199,7 +248,7 @@ function getPluginStatus() {
       title: tool.title,
       readOnly: true,
     })),
-    scope: "connection-diagnostics-only",
+    scope: "connection-diagnostics-and-educational-computation",
     personalDataAccess: false,
     writeActionsEnabled: false,
     lastMcpCallAt,
@@ -222,13 +271,46 @@ function getToolResult(name: string, args: unknown): { content: { type: "text"; 
         text: [
           "REPLIK connector is online.",
           "MCP transport: Streamable HTTP.",
-          "Enabled tools: get_connection_status, echo_test.",
+          "Enabled tools: get_connection_status, echo_test, calculate_quadratic_roots, compute_statistics, convert_learning_units.",
           "Personal account or student data access: disabled.",
           "Write actions: disabled.",
           "Server time: " + status.serverTime,
         ].join("\n"),
       }],
     };
+  }
+
+  if (name === "calculate_quadratic_roots") {
+    try {
+      const result = calculateQuadraticRoots(input as { a: unknown; b: unknown; c: unknown });
+      lastMcpCallAt = new Date().toISOString();
+      lastMcpTool = name;
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Invalid quadratic equation." }] };
+    }
+  }
+
+  if (name === "compute_statistics") {
+    try {
+      const result = computeStatistics(input.values);
+      lastMcpCallAt = new Date().toISOString();
+      lastMcpTool = name;
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Invalid numeric sample." }] };
+    }
+  }
+
+  if (name === "convert_learning_units") {
+    try {
+      const result = convertLearningUnits(input.value, input.from, input.to);
+      lastMcpCallAt = new Date().toISOString();
+      lastMcpTool = name;
+      return { content: [{ type: "text", text: JSON.stringify(result) }] };
+    } catch (error) {
+      return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "Unsupported unit conversion." }] };
+    }
   }
 
   if (name === "echo_test") {
