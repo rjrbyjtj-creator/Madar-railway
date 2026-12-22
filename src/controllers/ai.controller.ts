@@ -509,8 +509,8 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
 
   const orbitResult = extractOrbitActionProposal(aiResult.text, Boolean(orbitInstruction));
   let reply = orbitResult.text;
-  let planProposal: z.infer<typeof planDraftSchema> | undefined = aiResult.planProposal;
-  const planDeletionProposal = aiResult.planDeletionProposal;
+  let planProposal: z.infer<typeof planDraftSchema> | undefined = "planProposal" in aiResult ? aiResult.planProposal : undefined;
+  const planDeletionProposal = "planDeletionProposal" in aiResult ? aiResult.planDeletionProposal : undefined;
   const draftMatch = reply.match(/<MADAR_PLAN_DRAFT>([\s\S]*?)<\/MADAR_PLAN_DRAFT>/);
   if (draftMatch) {
     try {
