@@ -81,7 +81,7 @@ export async function generateCustomOpenAIReply(
         model,
         messages: chatMessages,
         temperature: 0.4,
-        max_tokens: 4096,
+        max_tokens: env.CUSTOM_AI_MAX_TOKENS,
         stream: false,
       }),
       signal: AbortSignal.timeout(120_000),
