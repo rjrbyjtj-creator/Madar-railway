@@ -14,3 +14,8 @@ export function extractText(content: unknown): string {
     .join("\n")
     .trim();
 }
+
+export function resolveCustomModelId(requestedModel: string | undefined, configuredModel: string): string {
+  const requested = requestedModel?.trim();
+  return !requested || requested === "local-model" ? configuredModel : requested;
+}
