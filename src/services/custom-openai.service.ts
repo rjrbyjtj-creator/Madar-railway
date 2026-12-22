@@ -38,11 +38,12 @@ export async function generateCustomOpenAIReply(
   if (!env.CUSTOM_AI_BASE_URL) {
     throw new AppError(503, "CUSTOM_AI_NOT_CONFIGURED", "نشانی سرور مدل سفارشی روی سرور REPLIK تنظیم نشده است.");
   }
-  if (!env.CUSTOM_AI_API_KEY && env.isProduction) {
-    throw new AppError(503, "CUSTOM_AI_NOT_CONFIGURED", "کلید دسترسی سرور مدل سفارشی تنظیم نشده است.");
+  const configuredUrl = new URL(env.CUSTOM_AI_BASE_URL);
+  if (env.isProduction && configuredUrl.protocol !== "https:") {
+    throw new AppError(503, "CUSTOM_AI_INSECURE_ENDPOINT", "در محیط عملیاتی، نشانی سرور مدل باید از HTTPS استفاده کند.");
   }
 
-  const configuredUrl = new URL(env.CUSTOM_AI_BASE_URL);\n  if (env.isProduction && configuredUrl.protocol !== "https:") {\n    throw new AppError(503, "CUSTOM_AI_INSECURE_ENDPOINT", "در محیط عملیاتی، نشانی سرور مدل باید از HTTPS استفاده کند.");\n  }\n\n  const model = requestedModel.trim().slice(0, 160);
+  const model = requestedModel.trim().slice(0, 160);
   if (!model || /[\r\n]/.test(model)) {
     throw new AppError(400, "INVALID_CUSTOM_MODEL", "شناسه مدل سفارشی معتبر نیست.");
   }
