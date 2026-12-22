@@ -8,6 +8,7 @@ export type GeminiMessage = {
   role: "user" | "model";
   content: string;
   attachments?: Array<{ fileUri: string; mimeType: string; fileName: string }>;
+  screenFrame?: { mimeType: "image/jpeg"; data: string };
 };
 
 const SYSTEM_INSTRUCTION = `
@@ -238,6 +239,7 @@ export async function generateGeminiReply(
     userId?: mongoose.Types.ObjectId;
     localDate?: string;
     studentProfileContext?: string;
+    orbitInstruction?: string;
   },
   selectedModel?: (typeof GEMINI_MODEL_IDS)[number],
 ): Promise<{ text: string; planProposal?: PlannerProposal; planDeletionProposal?: PlannerDeletionProposal }> {
@@ -293,6 +295,7 @@ export async function generateGeminiReply(
     plannerInstruction,
     student.availableFilesContext ?? "",
     student.articleWriterContext ?? "",
+    student.orbitInstruction ?? "",
     personaInstructions[student.persona ?? "buddy"],
     student.name ? `نام دانش‌آموز: ${student.name}. فقط اگر طبیعی است از نام استفاده کن.` : "",
   ]
@@ -304,9 +307,12 @@ export async function generateGeminiReply(
     parts: [
       { text: message.content },
       ...(index === window.length - 1
-        ? (message.attachments ?? []).map((attachment) => ({
-            fileData: { fileUri: attachment.fileUri, mimeType: attachment.mimeType },
-          }))
+        ? [
+            ...(message.attachments ?? []).map((attachment) => ({
+              fileData: { fileUri: attachment.fileUri, mimeType: attachment.mimeType },
+            })),
+            ...(message.screenFrame ? [{ inlineData: { mimeType: message.screenFrame.mimeType, data: message.screenFrame.data } }] : []),
+          ]
         : []),
     ],
   }));
