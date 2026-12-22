@@ -13,12 +13,12 @@ type StudentContext = {
   orbitInstruction?: string;
 };
 
-function endpointFromBaseUrl(baseUrl: string): string {
+export function endpointFromBaseUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, "");
   return trimmed.endsWith("/chat/completions") ? trimmed : trimmed + "/chat/completions";
 }
 
-function extractText(content: unknown): string {
+export function extractText(content: unknown): string {
   if (typeof content === "string") return content.trim();
   if (!Array.isArray(content)) return "";
   return content
@@ -42,7 +42,7 @@ export async function generateCustomOpenAIReply(
     throw new AppError(503, "CUSTOM_AI_NOT_CONFIGURED", "کلید دسترسی سرور مدل سفارشی تنظیم نشده است.");
   }
 
-  const model = requestedModel.trim().slice(0, 160);
+  const configuredUrl = new URL(env.CUSTOM_AI_BASE_URL);\n  if (env.isProduction && configuredUrl.protocol !== "https:") {\n    throw new AppError(503, "CUSTOM_AI_INSECURE_ENDPOINT", "در محیط عملیاتی، نشانی سرور مدل باید از HTTPS استفاده کند.");\n  }\n\n  const model = requestedModel.trim().slice(0, 160);
   if (!model || /[\r\n]/.test(model)) {
     throw new AppError(400, "INVALID_CUSTOM_MODEL", "شناسه مدل سفارشی معتبر نیست.");
   }
@@ -96,7 +96,7 @@ export async function generateCustomOpenAIReply(
         model,
         messages: chatMessages,
         temperature: 0.4,
-        max_tokens: student.articleWriterContext ? 4096 : 4096,
+        max_tokens: 4096,
         stream: false,
       }),
       signal: AbortSignal.timeout(120_000),
