@@ -500,7 +500,13 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
           : selectedProvider === "huggingface"
             ? await generateHuggingFaceReply(aiMessages, aiStudentContext, (parsed.data.modelId ?? HUGGINGFACE_MODEL_IDS[0]) as typeof HUGGINGFACE_MODEL_IDS[number])
             : selectedProvider === "custom"
-              ? await generateCustomOpenAIReply(aiMessages, aiStudentContext, parsed.data.modelId ?? env.CUSTOM_AI_MODEL)
+              ? await generateCustomOpenAIReply(
+                aiMessages,
+                aiStudentContext,
+                !parsed.data.modelId || parsed.data.modelId === "local-model"
+                  ? env.CUSTOM_AI_MODEL
+                  : parsed.data.modelId,
+              )
               : await generateGeminiReply(
               aiMessages,
               aiStudentContext,
