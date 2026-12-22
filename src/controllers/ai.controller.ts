@@ -33,7 +33,7 @@ const chatSchema = z.object({
   orbitAppMode: z.boolean().optional(),
   orbitBrowserMode: z.boolean().optional(),
   orbitBrowserContext: z.string().max(24_000).optional(),
-  screenFrame: z.string().max(2_500_000).regex(/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
+  screenFrame: z.string().max(2_500_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
   messages: z.array(messageSchema).min(1).max(12).optional(),
 }).refine((value) => Boolean(value.message || value.messages?.some((item) => item.role === "user")), {
   message: "A user message is required.",
