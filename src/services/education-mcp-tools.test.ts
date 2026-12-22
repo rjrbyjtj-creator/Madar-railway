@@ -11,8 +11,7 @@ test("quadratic roots support two real, repeated, and complex cases", () => {
   assert.deepEqual(repeated.roots, [-1, -1]);
   const complex = calculateQuadraticRoots({ a: 1, b: 0, c: 1 });
   assert.equal(complex.kind, "complex-conjugates");
-  assert.equal(complex.roots[0].imaginary, -1);
-  assert.equal(complex.roots[1].imaginary, 1);
+  assert.deepEqual(complex.roots, [{ real: 0, imaginary: -1 }, { real: 0, imaginary: 1 }]);
 });
 
 test("quadratic tool rejects invalid and unbounded coefficients", () => {
