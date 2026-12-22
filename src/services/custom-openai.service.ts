@@ -1,6 +1,7 @@
 import type { GeminiMessage } from "./gemini.service.js";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/errors.js";
+import { endpointFromBaseUrl, extractText } from "./custom-openai.utils.js";
 
 type StudentContext = {
   name?: string;
@@ -12,23 +13,6 @@ type StudentContext = {
   studentProfileContext?: string;
   orbitInstruction?: string;
 };
-
-export function endpointFromBaseUrl(baseUrl: string): string {
-  const trimmed = baseUrl.trim().replace(/\/+$/, "");
-  return trimmed.endsWith("/chat/completions") ? trimmed : trimmed + "/chat/completions";
-}
-
-export function extractText(content: unknown): string {
-  if (typeof content === "string") return content.trim();
-  if (!Array.isArray(content)) return "";
-  return content
-    .map((part) => part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
-      ? (part as { text: string }).text
-      : "")
-    .filter(Boolean)
-    .join("\n")
-    .trim();
-}
 
 export async function generateCustomOpenAIReply(
   messages: GeminiMessage[],
