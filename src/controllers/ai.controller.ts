@@ -13,6 +13,7 @@ import { generateGroqReply, GROQ_MODEL_IDS } from "../services/groq.service.js";
 import { generateOpenRouterReply, OPENROUTER_MODEL_IDS } from "../services/openrouter.service.js";
 import { generateCloudflareReply, CLOUDFLARE_MODEL_IDS } from "../services/cloudflare.service.js";
 import { generateHuggingFaceReply, HUGGINGFACE_MODEL_IDS } from "../services/huggingface.service.js";
+import { generateCustomOpenAIReply } from "../services/custom-openai.service.js";
 import { retrieveTextbookContext } from "../services/textbook-knowledge.service.js";
 import { buildOrbitInstruction, extractOrbitActionProposal } from "../services/orbit-action.service.js";
 
@@ -23,7 +24,7 @@ const messageSchema = z.object({
 
 const chatSchema = z.object({
   conversationId: z.string().nullable().optional(),
-  model: z.enum(["gemini", "groq", "grok", "openrouter", "cloudflare", "huggingface"]).optional(),
+  model: z.enum(["gemini", "groq", "grok", "openrouter", "cloudflare", "huggingface", "custom"]).optional(),
   modelId: z.string().optional(),
   message: z.string().trim().min(1).max(2500).optional(),
   persona: z.enum(["balanced", "friendly", "buddy", "witty"]).optional(),
@@ -445,7 +446,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
 
   const exactTodayRead = user.role === "student" &&
     isExactTodayPlanReadRequest(latestUserMessage);
-  const selectedProvider = parsed.data.model === "groq" || parsed.data.model === "grok" ? "groq" : parsed.data.model === "openrouter" ? "openrouter" : parsed.data.model === "cloudflare" ? "cloudflare" : parsed.data.model === "huggingface" ? "huggingface" : "gemini";
+  const selectedProvider = parsed.data.model === "groq" || parsed.data.model === "grok" ? "groq" : parsed.data.model === "openrouter" ? "openrouter" : parsed.data.model === "cloudflare" ? "cloudflare" : parsed.data.model === "huggingface" ? "huggingface" : parsed.data.model === "custom" ? "custom" : "gemini";
   const conversationDocuments = (conversation.documents ?? []).map((document) => ({
     fileUri: String(document.uri),
     mimeType: String(document.mimeType || "application/pdf"),
@@ -462,10 +463,10 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
   const orbitInstruction = buildOrbitInstruction({
     appControl: parsed.data.orbitActionMode === true && parsed.data.orbitAppMode === true,
     browserControl: parsed.data.orbitActionMode === true && parsed.data.orbitBrowserMode === true,
-    pointerControl: parsed.data.orbitActionMode === true && Boolean(parsed.data.screenFrame) && selectedProvider === "gemini",
+    pointerControl: parsed.data.orbitActionMode === true && Boolean(parsed.data.screenFrame) && (selectedProvider === "gemini" || (selectedProvider === "custom" && env.CUSTOM_AI_SUPPORTS_VISION)),
     browserContext: parsed.data.orbitActionMode === true && parsed.data.orbitBrowserMode === true ? parsed.data.orbitBrowserContext : undefined,
   });
-  const screenFrameData = selectedProvider === "gemini" && parsed.data.screenFrame
+  const screenFrameData = (selectedProvider === "gemini" || (selectedProvider === "custom" && env.CUSTOM_AI_SUPPORTS_VISION)) && parsed.data.screenFrame
     ? parsed.data.screenFrame.slice("data:image/jpeg;base64,".length)
     : undefined;
   const aiMessages: GeminiMessage[] = [
@@ -498,7 +499,9 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
           ? await generateCloudflareReply(aiMessages, aiStudentContext, (parsed.data.modelId ?? CLOUDFLARE_MODEL_IDS[0]) as typeof CLOUDFLARE_MODEL_IDS[number])
           : selectedProvider === "huggingface"
             ? await generateHuggingFaceReply(aiMessages, aiStudentContext, (parsed.data.modelId ?? HUGGINGFACE_MODEL_IDS[0]) as typeof HUGGINGFACE_MODEL_IDS[number])
-            : await generateGeminiReply(
+            : selectedProvider === "custom"
+              ? await generateCustomOpenAIReply(aiMessages, aiStudentContext, parsed.data.modelId ?? env.CUSTOM_AI_MODEL)
+              : await generateGeminiReply(
               aiMessages,
               aiStudentContext,
               (parsed.data.modelId ?? env.GEMINI_MODEL ?? "gemini-3.8-flash") as typeof GEMINI_MODEL_IDS[number],
