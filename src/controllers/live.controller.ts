@@ -369,7 +369,7 @@ export async function heartbeatLiveSession(req: Request, res: Response): Promise
         lastHeartbeatAt: now,
       },
     }],
-    { returnDocument: "after" },
+    { returnDocument: "after", updatePipeline: true },
   );
 
   if (!session) {
@@ -430,7 +430,7 @@ export async function closeLiveSession(req: Request, res: Response): Promise<voi
         },
       },
     }],
-    { returnDocument: "after" },
+    { returnDocument: "after", updatePipeline: true },
   );
 
   if (!session) {
