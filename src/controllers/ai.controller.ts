@@ -14,6 +14,7 @@ import { generateOpenRouterReply, OPENROUTER_MODEL_IDS } from "../services/openr
 import { generateCloudflareReply, CLOUDFLARE_MODEL_IDS } from "../services/cloudflare.service.js";
 import { generateHuggingFaceReply, HUGGINGFACE_MODEL_IDS } from "../services/huggingface.service.js";
 import { retrieveTextbookContext } from "../services/textbook-knowledge.service.js";
+import { buildOrbitInstruction, extractOrbitActionProposal } from "../services/orbit-action.service.js";
 
 const messageSchema = z.object({
   role: z.enum(["user", "model"]),
@@ -28,6 +29,11 @@ const chatSchema = z.object({
   persona: z.enum(["balanced", "friendly", "buddy", "witty"]).optional(),
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   timeZone: z.string().trim().min(1).max(64).optional(),
+  orbitActionMode: z.boolean().optional(),
+  orbitAppMode: z.boolean().optional(),
+  orbitBrowserMode: z.boolean().optional(),
+  orbitBrowserContext: z.string().max(24_000).optional(),
+  screenFrame: z.string().max(2_500_000).regex(/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
   messages: z.array(messageSchema).min(1).max(12).optional(),
 }).refine((value) => Boolean(value.message || value.messages?.some((item) => item.role === "user")), {
   message: "A user message is required.",
@@ -453,12 +459,22 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
   if (conversationDocuments.length && selectedProvider !== "gemini") {
     throw new AppError(400, "PDF_REQUIRES_GEMINI", "برای خواندن PDF، نمودارها و فرمول‌های آن، مدل Gemini را انتخاب کن.");
   }
+  const orbitInstruction = buildOrbitInstruction({
+    appControl: parsed.data.orbitActionMode === true && parsed.data.orbitAppMode === true,
+    browserControl: parsed.data.orbitActionMode === true && parsed.data.orbitBrowserMode === true,
+    pointerControl: parsed.data.orbitActionMode === true && Boolean(parsed.data.screenFrame) && selectedProvider === "gemini",
+    browserContext: parsed.data.orbitActionMode === true && parsed.data.orbitBrowserMode === true ? parsed.data.orbitBrowserContext : undefined,
+  });
+  const screenFrameData = selectedProvider === "gemini" && parsed.data.screenFrame
+    ? parsed.data.screenFrame.slice("data:image/jpeg;base64,".length)
+    : undefined;
   const aiMessages: GeminiMessage[] = [
     ...history,
     {
       role: "user",
       content: latestUserMessage,
       ...(conversationDocuments.length ? { attachments: conversationDocuments.map(({ fileUri, mimeType, fileName }) => ({ fileUri, mimeType, fileName })) } : {}),
+      ...(screenFrameData ? { screenFrame: { mimeType: "image/jpeg" as const, data: screenFrameData } } : {}),
     },
   ];
   const aiStudentContext = {
@@ -470,6 +486,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
     userId: user.role === "student" ? user._id : undefined,
     localDate: parsed.data.localDate,
     studentProfileContext,
+    orbitInstruction,
   };
   const aiResult = exactTodayRead
     ? { text: await buildExactTodayPlanReply(user._id, parsed.data.localDate), planProposal: undefined, planDeletionProposal: undefined }
@@ -487,7 +504,8 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
               (parsed.data.modelId ?? env.GEMINI_MODEL ?? "gemini-3.8-flash") as typeof GEMINI_MODEL_IDS[number],
             );
 
-  let reply = aiResult.text;
+  const orbitResult = extractOrbitActionProposal(aiResult.text, Boolean(orbitInstruction));
+  let reply = orbitResult.text;
   let planProposal: z.infer<typeof planDraftSchema> | undefined = aiResult.planProposal;
   const planDeletionProposal = aiResult.planDeletionProposal;
   const draftMatch = reply.match(/<MADAR_PLAN_DRAFT>([\s\S]*?)<\/MADAR_PLAN_DRAFT>/);
@@ -523,6 +541,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
     reply,
     ...(planProposal ? { planProposal } : {}),
     ...(planDeletionProposal ? { planDeletionProposal } : {}),
+    ...(orbitResult.proposal ? { orbitActionProposal: orbitResult.proposal } : {}),
     model: selectedProvider,
     conversationId,
     title,
