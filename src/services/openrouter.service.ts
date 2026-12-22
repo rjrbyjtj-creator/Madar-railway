@@ -82,6 +82,7 @@ export async function generateOpenRouterReply(
     userId?: mongoose.Types.ObjectId;
     localDate?: string;
     studentProfileContext?: string;
+    orbitInstruction?: string;
   },
   modelId: typeof OPENROUTER_MODEL_IDS[number],
 ): Promise<{ text: string; planProposal?: PlannerProposal; planDeletionProposal?: PlannerDeletionProposal }> {
@@ -114,6 +115,7 @@ export async function generateOpenRouterReply(
     student.plannerContext ?? "",
     student.availableFilesContext ?? "",
     student.articleWriterContext ?? "",
+    student.orbitInstruction ?? "",
     persona[student.persona ?? "buddy"],
     student.name ? "نام دانش‌آموز: " + student.name + "." : "",
   ].filter(Boolean).join("\n");
