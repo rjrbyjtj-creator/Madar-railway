@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { endpointFromBaseUrl, extractText } from "./custom-openai.service.js";
+import { endpointFromBaseUrl, extractText } from "./custom-openai.utils.js";
 
 test("normalizes OpenAI-compatible base URLs", () => {
   assert.equal(endpointFromBaseUrl("https://models.example.com/v1/"), "https://models.example.com/v1/chat/completions");
