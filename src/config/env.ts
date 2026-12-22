@@ -28,6 +28,7 @@ const envSchema = z.object({
   CUSTOM_AI_BASE_URL: z.string().url().or(z.literal("")).default(""),
   CUSTOM_AI_API_KEY: z.string().default(""),
   CUSTOM_AI_MODEL: z.string().min(1).default("local-model"),
+  CUSTOM_AI_MAX_TOKENS: z.coerce.number().int().min(1).max(65536).default(8192),
   CUSTOM_AI_SUPPORTS_VISION: z.string().default("false").transform((value) => value.toLowerCase() === "true" || value === "1"),
   CLOUDFLARE_API_TOKEN: z.string().default(""),
   CLOUDFLARE_ACCOUNT_ID: z.string().default(""),
