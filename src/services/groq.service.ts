@@ -80,6 +80,7 @@ export async function generateGroqReply(
     userId?: mongoose.Types.ObjectId;
     localDate?: string;
     studentProfileContext?: string;
+    orbitInstruction?: string;
   },
   modelId: typeof GROQ_MODEL_IDS[number] = env.GROQ_MODEL as typeof GROQ_MODEL_IDS[number],
 ): Promise<{ text: string; planProposal?: PlannerProposal; planDeletionProposal?: PlannerDeletionProposal }> {
@@ -114,6 +115,7 @@ export async function generateGroqReply(
     student.plannerContext ?? "",
     student.availableFilesContext ?? "",
     student.articleWriterContext ?? "",
+    student.orbitInstruction ?? "",
     persona[student.persona ?? "buddy"],
     student.name ? "نام دانش‌آموز: " + student.name + "." : "",
   ].filter(Boolean).join("\n");

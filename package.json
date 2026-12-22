@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "tsx --test src/app.test.ts src/utils/peer-health.test.ts",
+    "test": "tsx --test src/app.test.ts src/utils/peer-health.test.ts src/services/orbit-action.service.test.ts src/services/custom-openai.service.test.ts",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",

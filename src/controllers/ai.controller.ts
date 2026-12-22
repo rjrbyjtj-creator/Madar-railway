@@ -13,7 +13,10 @@ import { generateGroqReply, GROQ_MODEL_IDS } from "../services/groq.service.js";
 import { generateOpenRouterReply, OPENROUTER_MODEL_IDS } from "../services/openrouter.service.js";
 import { generateCloudflareReply, CLOUDFLARE_MODEL_IDS } from "../services/cloudflare.service.js";
 import { generateHuggingFaceReply, HUGGINGFACE_MODEL_IDS } from "../services/huggingface.service.js";
+import { generateCustomOpenAIReply } from "../services/custom-openai.service.js";
+import { resolveCustomModelId } from "../services/custom-openai.utils.js";
 import { retrieveTextbookContext } from "../services/textbook-knowledge.service.js";
+import { buildOrbitInstruction, extractOrbitActionProposal } from "../services/orbit-action.service.js";
 
 const messageSchema = z.object({
   role: z.enum(["user", "model"]),
@@ -22,12 +25,17 @@ const messageSchema = z.object({
 
 const chatSchema = z.object({
   conversationId: z.string().nullable().optional(),
-  model: z.enum(["gemini", "groq", "grok", "openrouter", "cloudflare", "huggingface"]).optional(),
+  model: z.enum(["gemini", "groq", "grok", "openrouter", "cloudflare", "huggingface", "custom"]).optional(),
   modelId: z.string().optional(),
   message: z.string().trim().min(1).max(2500).optional(),
   persona: z.enum(["balanced", "friendly", "buddy", "witty"]).optional(),
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   timeZone: z.string().trim().min(1).max(64).optional(),
+  orbitActionMode: z.boolean().optional(),
+  orbitAppMode: z.boolean().optional(),
+  orbitBrowserMode: z.boolean().optional(),
+  orbitBrowserContext: z.string().max(24_000).optional(),
+  screenFrame: z.string().max(2_500_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
   messages: z.array(messageSchema).min(1).max(12).optional(),
 }).refine((value) => Boolean(value.message || value.messages?.some((item) => item.role === "user")), {
   message: "A user message is required.",
@@ -439,7 +447,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
 
   const exactTodayRead = user.role === "student" &&
     isExactTodayPlanReadRequest(latestUserMessage);
-  const selectedProvider = parsed.data.model === "groq" || parsed.data.model === "grok" ? "groq" : parsed.data.model === "openrouter" ? "openrouter" : parsed.data.model === "cloudflare" ? "cloudflare" : parsed.data.model === "huggingface" ? "huggingface" : "gemini";
+  const selectedProvider = parsed.data.model === "groq" || parsed.data.model === "grok" ? "groq" : parsed.data.model === "openrouter" ? "openrouter" : parsed.data.model === "cloudflare" ? "cloudflare" : parsed.data.model === "huggingface" ? "huggingface" : parsed.data.model === "custom" ? "custom" : "gemini";
   const conversationDocuments = (conversation.documents ?? []).map((document) => ({
     fileUri: String(document.uri),
     mimeType: String(document.mimeType || "application/pdf"),
@@ -453,12 +461,22 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
   if (conversationDocuments.length && selectedProvider !== "gemini") {
     throw new AppError(400, "PDF_REQUIRES_GEMINI", "برای خواندن PDF، نمودارها و فرمول‌های آن، مدل Gemini را انتخاب کن.");
   }
+  const orbitInstruction = buildOrbitInstruction({
+    appControl: parsed.data.orbitActionMode === true && parsed.data.orbitAppMode === true,
+    browserControl: parsed.data.orbitActionMode === true && parsed.data.orbitBrowserMode === true,
+    pointerControl: parsed.data.orbitActionMode === true && Boolean(parsed.data.screenFrame) && (selectedProvider === "gemini" || (selectedProvider === "custom" && env.CUSTOM_AI_SUPPORTS_VISION)),
+    browserContext: parsed.data.orbitActionMode === true && parsed.data.orbitBrowserMode === true ? parsed.data.orbitBrowserContext : undefined,
+  });
+  const screenFrameData = (selectedProvider === "gemini" || (selectedProvider === "custom" && env.CUSTOM_AI_SUPPORTS_VISION)) && parsed.data.screenFrame
+    ? parsed.data.screenFrame.slice("data:image/jpeg;base64,".length)
+    : undefined;
   const aiMessages: GeminiMessage[] = [
     ...history,
     {
       role: "user",
       content: latestUserMessage,
       ...(conversationDocuments.length ? { attachments: conversationDocuments.map(({ fileUri, mimeType, fileName }) => ({ fileUri, mimeType, fileName })) } : {}),
+      ...(screenFrameData ? { screenFrame: { mimeType: "image/jpeg" as const, data: screenFrameData } } : {}),
     },
   ];
   const aiStudentContext = {
@@ -470,6 +488,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
     userId: user.role === "student" ? user._id : undefined,
     localDate: parsed.data.localDate,
     studentProfileContext,
+    orbitInstruction,
   };
   const aiResult = exactTodayRead
     ? { text: await buildExactTodayPlanReply(user._id, parsed.data.localDate), planProposal: undefined, planDeletionProposal: undefined }
@@ -481,15 +500,22 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
           ? await generateCloudflareReply(aiMessages, aiStudentContext, (parsed.data.modelId ?? CLOUDFLARE_MODEL_IDS[0]) as typeof CLOUDFLARE_MODEL_IDS[number])
           : selectedProvider === "huggingface"
             ? await generateHuggingFaceReply(aiMessages, aiStudentContext, (parsed.data.modelId ?? HUGGINGFACE_MODEL_IDS[0]) as typeof HUGGINGFACE_MODEL_IDS[number])
-            : await generateGeminiReply(
+            : selectedProvider === "custom"
+              ? await generateCustomOpenAIReply(
+                aiMessages,
+                aiStudentContext,
+                resolveCustomModelId(parsed.data.modelId, env.CUSTOM_AI_MODEL),
+              )
+              : await generateGeminiReply(
               aiMessages,
               aiStudentContext,
               (parsed.data.modelId ?? env.GEMINI_MODEL ?? "gemini-3.8-flash") as typeof GEMINI_MODEL_IDS[number],
             );
 
-  let reply = aiResult.text;
-  let planProposal: z.infer<typeof planDraftSchema> | undefined = aiResult.planProposal;
-  const planDeletionProposal = aiResult.planDeletionProposal;
+  const orbitResult = extractOrbitActionProposal(aiResult.text, Boolean(orbitInstruction));
+  let reply = orbitResult.text;
+  let planProposal: z.infer<typeof planDraftSchema> | undefined = "planProposal" in aiResult ? aiResult.planProposal : undefined;
+  const planDeletionProposal = "planDeletionProposal" in aiResult ? aiResult.planDeletionProposal : undefined;
   const draftMatch = reply.match(/<MADAR_PLAN_DRAFT>([\s\S]*?)<\/MADAR_PLAN_DRAFT>/);
   if (draftMatch) {
     try {
@@ -523,6 +549,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
     reply,
     ...(planProposal ? { planProposal } : {}),
     ...(planDeletionProposal ? { planDeletionProposal } : {}),
+    ...(orbitResult.proposal ? { orbitActionProposal: orbitResult.proposal } : {}),
     model: selectedProvider,
     conversationId,
     title,
