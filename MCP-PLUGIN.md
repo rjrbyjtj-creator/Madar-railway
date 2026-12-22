@@ -1,4 +1,4 @@
-# REPLIK ChatGPT Connector (MCP) — Prototype v0.1
+# REPLIK ChatGPT Connector (MCP) — Educational Tools v0.2
 
 This backend exposes a small Model Context Protocol (MCP) endpoint so ChatGPT can discover and call safe REPLIK connection tools.
 
@@ -10,7 +10,7 @@ This backend exposes a small Model Context Protocol (MCP) endpoint so ChatGPT ca
 
 The MCP endpoint supports the current stateless protocol revision `2026-07-28` and the legacy initialization-based revisions through `2025-11-25`. The transport is stateless and does not allocate per-client sessions.
 
-## Tools exposed to ChatGPT
+## Tools exposed to MCP clients
 
 ### `get_connection_status`
 Returns the current connector status, active tool names, and whether account data or write operations are enabled. Calling it records the time of the last MCP tool call. Because this no-auth prototype does not authenticate clients, the server cannot prove that the caller was ChatGPT.
@@ -31,6 +31,17 @@ Both tools are marked read-only. No user profile, chat history, school records, 
 7. Open the REPLIK chat page and select **اتصال‌ها → تست اتصال ChatGPT**. The status card will show the time of the latest MCP tool call (the no-auth prototype does not identify which MCP client called it).
 
 ChatGPT account and workspace policies determine whether custom MCP servers can be added. If the custom-server option is not available in the account, the code is still deployed as an endpoint, but the ChatGPT-side installation must wait until the account supports it.
+
+### `calculate_quadratic_roots`
+Solves a bounded quadratic equation and returns its discriminant plus real or complex roots. The leading coefficient must be non-zero.
+
+### `compute_statistics`
+Computes count, mean, median, minimum, maximum, population variance and standard deviation from 1–1000 finite values supplied by the user.
+
+### `convert_learning_units`
+Converts among supported length, mass, time, speed, volume, energy and pressure units. It rejects incompatible dimensions.
+
+All three are deterministic, read-only calculations. They do not save inputs or access student accounts, private files, chat history, or the desktop.
 
 ## Website test panel
 
