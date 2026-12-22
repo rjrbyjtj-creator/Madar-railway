@@ -13,9 +13,12 @@ import { synthesizeSpeech, transcribeSpeech } from "../controllers/speech.contro
 import { testCustomModelConnection } from "../controllers/custom-model.controller.js";
 import { createLiveToken, saveVoiceTurn, heartbeatLiveSession, closeLiveSession } from "../controllers/live.controller.js";
 import { requireAuth } from "../middlewares/auth.js";
+import { uiTarsRouter } from "./ui-tars.routes.js";
 import { aiChatLimiter, aiSpeechLimiter, aiLiveTokenLimiter, aiVoiceTurnLimiter, aiLiveSessionLimiter } from "../middlewares/rateLimit.js";
 
 export const aiRouter = Router();
+
+aiRouter.use("/ui-tars", uiTarsRouter);
 
 aiRouter.get("/conversations/shared/:token", getSharedConversation);
 aiRouter.get("/conversations", requireAuth, listConversations);
