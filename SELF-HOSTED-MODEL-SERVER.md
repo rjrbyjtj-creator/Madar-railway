@@ -14,7 +14,8 @@ Set these variables on the backend service, not in the desktop app:
 
 - `CUSTOM_AI_BASE_URL`: HTTPS base URL, usually ending in `/v1`, e.g. `https://models.example.net/v1`.
 - `CUSTOM_AI_API_KEY`: optional bearer token expected by the model server. Keep it in the backend secret manager.
-- `CUSTOM_AI_MODEL`: exact model identifier advertised by the server.
+- `CUSTOM_AI_MODEL`: exact model identifier advertised by the server. This is used when the desktop keeps its default `local-model` placeholder.
+- `CUSTOM_AI_MAX_TOKENS`: maximum generated output tokens (default `8192`, configurable from `1` to `65536`). Set this within the model server’s supported output/context limits; no API can make a model literally unlimited.
 - `CUSTOM_AI_SUPPORTS_VISION`: set to `true` only if the selected model and server accept OpenAI `image_url` content with base64 data URLs.
 
 For local development, an HTTP endpoint such as `http://127.0.0.1:8000/v1` is allowed. Production requires HTTPS.
