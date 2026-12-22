@@ -32,3 +32,7 @@ In REPLIK Settings → Models & Reasoning, choose **Custom / Self-hosted API** a
 - Relative pointer proposals require `CUSTOM_AI_SUPPORTS_VISION=true` and a vision-capable model.
 - The backend returns proposals only. Desktop permissions and per-action user confirmation remain required.
 - The current adapter does not support PDF attachments, provider-specific tool calls, streaming responses, or automatic model discovery. Use Gemini for PDF workflows until those capabilities are added.
+
+## Connection check
+
+In REPLIK Desktop, open Settings → Models and use **Test connection**. This calls the authenticated, rate-limited `POST /ai/custom-model/test` endpoint with the selected model ID. The backend sends a short test prompt to the configured server and returns a small status response; the endpoint never accepts a client-supplied base URL or API key.
