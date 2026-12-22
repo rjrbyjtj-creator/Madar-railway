@@ -14,6 +14,7 @@ import { generateOpenRouterReply, OPENROUTER_MODEL_IDS } from "../services/openr
 import { generateCloudflareReply, CLOUDFLARE_MODEL_IDS } from "../services/cloudflare.service.js";
 import { generateHuggingFaceReply, HUGGINGFACE_MODEL_IDS } from "../services/huggingface.service.js";
 import { generateCustomOpenAIReply } from "../services/custom-openai.service.js";
+import { resolveCustomModelId } from "../services/custom-openai.utils.js";
 import { retrieveTextbookContext } from "../services/textbook-knowledge.service.js";
 import { buildOrbitInstruction, extractOrbitActionProposal } from "../services/orbit-action.service.js";
 
@@ -503,9 +504,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
               ? await generateCustomOpenAIReply(
                 aiMessages,
                 aiStudentContext,
-                !parsed.data.modelId || parsed.data.modelId === "local-model"
-                  ? env.CUSTOM_AI_MODEL
-                  : parsed.data.modelId,
+                resolveCustomModelId(parsed.data.modelId, env.CUSTOM_AI_MODEL),
               )
               : await generateGeminiReply(
               aiMessages,
