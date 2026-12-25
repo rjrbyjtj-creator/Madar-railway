@@ -1,6 +1,7 @@
 import express, { Router } from "express";
 import {
   chatWithAI,
+  streamAIActivity,
   uploadChatDocument,
   deleteConversation,
   getConversation,
