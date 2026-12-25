@@ -7,6 +7,7 @@ import {
   type PlannerProposal,
   type PlannerDeletionProposal,
 } from "./planner-tools.service.js";
+import { plannerToolActivity, type AIActivityStep } from "./ai-activity.service.js";
 
 export const GROQ_MODEL_IDS = [
   "llama-3.3-70b-versatile",
@@ -81,6 +82,7 @@ export async function generateGroqReply(
     localDate?: string;
     studentProfileContext?: string;
     orbitInstruction?: string;
+    onActivity?: (step: AIActivityStep) => void;
   },
   modelId: typeof GROQ_MODEL_IDS[number] = env.GROQ_MODEL as typeof GROQ_MODEL_IDS[number],
 ): Promise<{ text: string; planProposal?: PlannerProposal; planDeletionProposal?: PlannerDeletionProposal }> {
@@ -185,6 +187,7 @@ export async function generateGroqReply(
         let args: unknown = {};
         try { args = JSON.parse(call.function.arguments || "{}"); }
         catch { args = {}; }
+        student.onActivity?.(plannerToolActivity(call.function.name));
         const executed = student.userId
           ? await executePlannerTool(call.function.name, args, student.userId)
           : { result: { ok: false, error: "ابزار برنامه‌ریزی در دسترس نیست." } };
