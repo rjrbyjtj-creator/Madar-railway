@@ -3,6 +3,7 @@ import { env } from "../config/env.js";
 import { AppError } from "../utils/errors.js";
 import mongoose from "mongoose";
 import { executePlannerTool, plannerToolDeclarations, type PlannerProposal, type PlannerDeletionProposal } from "./planner-tools.service.js";
+import { plannerToolActivity, type AIActivityStep } from "./ai-activity.service.js";
 
 export type GeminiMessage = {
   role: "user" | "model";
@@ -167,6 +168,7 @@ async function callModel(
   systemInstruction: string,
   temperature: number,
   studentId?: mongoose.Types.ObjectId,
+  onActivity?: (step: AIActivityStep) => void,
 ): Promise<{ text: string; finishReason?: string; blocked?: boolean; planProposal?: PlannerProposal; planDeletionProposal?: PlannerDeletionProposal }> {
   const ai = createAI(timeoutMs);
   const tools = studentId ? [{ functionDeclarations: [...plannerToolDeclarations] }] : undefined;
@@ -191,6 +193,7 @@ async function callModel(
     for (const call of calls) {
       const name = call.name ?? "";
       const args = call.args ?? {};
+      onActivity?.(plannerToolActivity(name));
       const executed = await executePlannerTool(name, args, studentId);
       if (executed.proposal) proposal = executed.proposal;
       if (executed.deletionProposal) deletionProposal = executed.deletionProposal;
@@ -240,6 +243,7 @@ export async function generateGeminiReply(
     localDate?: string;
     studentProfileContext?: string;
     orbitInstruction?: string;
+    onActivity?: (step: AIActivityStep) => void;
   },
   selectedModel?: (typeof GEMINI_MODEL_IDS)[number],
 ): Promise<{ text: string; planProposal?: PlannerProposal; planDeletionProposal?: PlannerDeletionProposal }> {
@@ -341,6 +345,7 @@ export async function generateGeminiReply(
         systemInstruction,
         0.6,
         student.userId,
+        student.onActivity,
       );
       lastFinishReason = finishReason;
 
