@@ -15,6 +15,7 @@ import { generateCloudflareReply, CLOUDFLARE_MODEL_IDS } from "../services/cloud
 import { generateHuggingFaceReply, HUGGINGFACE_MODEL_IDS } from "../services/huggingface.service.js";
 import { generateCustomOpenAIReply } from "../services/custom-openai.service.js";
 import { resolveCustomModelId } from "../services/custom-openai.utils.js";
+import { formatSearchContext, searchWeb } from "../services/web-search.service.js";
 import { retrieveTextbookContext } from "../services/textbook-knowledge.service.js";
 import { buildOrbitInstruction, extractOrbitActionProposal } from "../services/orbit-action.service.js";
 import { finishAIActivity, publishAIActivity, subscribeAIActivity, type AIActivityStep } from "../services/ai-activity.service.js";
@@ -493,6 +494,19 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
 
   const exactTodayRead = user.role === "student" &&
     isExactTodayPlanReadRequest(latestUserMessage);
+  const shouldSearchInternet =
+    !plannerRelevant &&
+    /(سرچ|جست.?وجو|توی اینترنت|در اینترنت|وب.?سایت|منبع آنلاین|اخبار|خبرهای|جدیدترین|آخرین|قیمت روز|وضعیت فعلی|امروز|این هفته|امسال|\bsearch\b|\blook up\b|\bonline\b|\binternet\b|\blatest\b|\bcurrent\b|\btoday\b|\bnews\b|\bprice\b|\bweather\b|\brelease\b|\bversion\b)/i.test(latestUserMessage);
+  let webSearchContext: string | undefined;
+  if (shouldSearchInternet) {
+    try {
+      reportAIActivity({ state: "data", label: "در حال جست‌وجوی اینترنت از طریق REPLIK" });
+      const webResults = await searchWeb(latestUserMessage, 6);
+      webSearchContext = formatSearchContext(latestUserMessage, webResults);
+    } catch (error) {
+      console.warn("[MCP_WEB_SEARCH] Search unavailable:", error instanceof Error ? error.message.slice(0, 240) : "unknown error");
+    }
+  }
   const selectedProvider = parsed.data.model === "groq" || parsed.data.model === "grok" ? "groq" : parsed.data.model === "openrouter" ? "openrouter" : parsed.data.model === "cloudflare" ? "cloudflare" : parsed.data.model === "huggingface" ? "huggingface" : parsed.data.model === "custom" ? "custom" : "gemini";
   const conversationDocuments = (conversation.documents ?? []).map((document) => ({
     fileUri: String(document.uri),
@@ -533,7 +547,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
     availableFilesContext,
     userId: user.role === "student" ? user._id : undefined,
     localDate: parsed.data.localDate,
-    studentProfileContext,
+    studentProfileContext: [studentProfileContext, webSearchContext].filter(Boolean).join("\n\n") || undefined,
     orbitInstruction,
     onActivity: activityId ? reportAIActivity : undefined,
   };
