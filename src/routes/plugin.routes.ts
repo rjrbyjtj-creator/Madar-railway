@@ -93,7 +93,6 @@ const TOOL_DEFINITIONS = [
       openWorldHint: false,
     },
   },
-,
   {
     name: "web_search",
     title: "Search the internet",
@@ -230,7 +229,7 @@ function getPluginStatus() {
       title: tool.title,
       readOnly: true,
     })),
-    scope: "connection-diagnostics-only",
+    scope: "public-web-search-and-connection-diagnostics",
     personalDataAccess: false,
     writeActionsEnabled: false,
     lastMcpCallAt,
@@ -240,7 +239,7 @@ function getPluginStatus() {
   };
 }
 
-async function getToolResult(name: string, args: unknown): Promise<{ content: { type: "text"; text: string }[]; isError?: boolean } {
+async function getToolResult(name: string, args: unknown): Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }> {
   const input = isRecord(args) ? args : {};
 
   if (name === "get_connection_status") {
@@ -324,7 +323,7 @@ async function getToolResult(name: string, args: unknown): Promise<{ content: { 
   };
 }
 
-mcpRouter.post("/", mcpRateLimit, (req: Request, res: Response) => {
+mcpRouter.post("/", mcpRateLimit, async (req: Request, res: Response) => {
   if (rejectUntrustedOrigin(req, res)) return;
   res.setHeader("Cache-Control", "no-store");
 
