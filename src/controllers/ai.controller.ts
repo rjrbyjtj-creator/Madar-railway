@@ -196,7 +196,7 @@ async function buildStudyFilesContext(): Promise<string> {
     "فهرست فایل‌های آموزشی فعال و قابل دسترس در کتابخانه مشترک مدار (داده واقعی پایگاه داده):",
     rows.length ? JSON.stringify(rows).slice(0, 14000) : "در حال حاضر هیچ فایل فعالی ثبت نشده است.",
     "این اطلاعات فقط برای پاسخ به پرسش درباره فایل‌ها و منابع درسی است. فقط فایل‌هایی را معرفی کن که در این فهرست وجود دارند؛ نام، درس و توضیحات را حدس نزن. اگر کاربر خواست فهرست فایل‌ها را ببیند، فایل‌ها را مرتب و خوانا بر اساس درس فهرست کن. وجود فایل به معنی امکان خواندن محتوای PDF نیست؛ فقط مشخصات فهرست در دسترس توست.",
-  ].join("\\n");
+  ].join("\n");
 }
 
 
@@ -378,21 +378,21 @@ export async function streamAIActivity(req: Request, res: Response): Promise<voi
 
   const unsubscribe = subscribeAIActivity(activityId, String(user._id), (event) => {
     if (res.writableEnded) return;
-    if (event.type === "ready") res.write("event: ready\\ndata: {}\\n\\n");
-    else if (event.type === "activity") res.write("event: activity\\ndata: " + JSON.stringify(event.data) + "\\n\\n");
+    if (event.type === "ready") res.write("event: ready\ndata: {}\n\n");
+    else if (event.type === "activity") res.write("event: activity\ndata: " + JSON.stringify(event.data) + "\n\n");
     else {
-      res.write("event: done\\ndata: {}\\n\\n");
+      res.write("event: done\ndata: {}\n\n");
       res.end();
     }
   });
   if (!unsubscribe) {
-    res.write("event: error\\ndata: {}\\n\\n");
+    res.write("event: error\ndata: {}\n\n");
     res.end();
     return;
   }
 
   const heartbeat = setInterval(() => {
-    if (!res.writableEnded) res.write(": keep-alive\\n\\n");
+    if (!res.writableEnded) res.write(": keep-alive\n\n");
   }, 15_000);
   const close = () => { clearInterval(heartbeat); unsubscribe(); };
   res.on("close", close);
