@@ -26,8 +26,8 @@ function rejectUntrustedOrigin(req: Request, res: Response): boolean {
 
 const SERVER_INFO = {
   name: "REPLIK Madar Connector",
-  version: "0.1.0",
-  description: "Read-only connection and test tools for the REPLIK learning platform.",
+  version: "0.2.0",
+  description: "Public web search, webpage reading, and connection diagnostics for REPLIK.",
   websiteUrl: "https://rjrbyjtj-creator.github.io/Madar-F/",
 };
 
