@@ -52,16 +52,16 @@ export async function searchWeb(query: string, maxResults = 6): Promise<WebSearc
   if (!response.ok) throw new Error(`Search provider returned HTTP ${response.status}.`);
   const html = (await response.text()).slice(0, 2_500_000);
   const results: WebSearchResult[] = [];
-  const blocks = html.match(/<div[^>]+class="[^"]*result[^"]*"[^>]*>[\s\S]*?<\/div>\s*<\/div>/gi) ?? [];
-  for (const block of blocks) {
-    const anchor = block.match(/<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
-    if (!anchor) continue;
-    const url = safeResultUrl(decodeHtml(anchor[1]));
+  const anchorPattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = anchorPattern.exec(html)) !== null) {
+    const url = safeResultUrl(decodeHtml(match[1]));
     if (!url || results.some((item) => item.url === url)) continue;
-    const snippetMatch = block.match(/<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>|<td[^>]+class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/td>/i);
-    const snippet = cleanText(snippetMatch?.[1] ?? snippetMatch?.[2] ?? "", 700);
+    const afterAnchor = html.slice(anchorPattern.lastIndex, anchorPattern.lastIndex + 3000);
+    const snippetMatch = afterAnchor.match(/class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/(?:a|td)>/i);
+    const snippet = cleanText(snippetMatch?.[1] ?? "", 700);
     results.push({
-      title: cleanText(anchor[2], 220) || url,
+      title: cleanText(match[2], 220) || url,
       url,
       snippet,
       source: new URL(url).hostname,
