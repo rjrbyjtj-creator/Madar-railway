@@ -17,6 +17,7 @@ import { generateCustomOpenAIReply } from "../services/custom-openai.service.js"
 import { resolveCustomModelId } from "../services/custom-openai.utils.js";
 import { retrieveTextbookContext } from "../services/textbook-knowledge.service.js";
 import { buildOrbitInstruction, extractOrbitActionProposal } from "../services/orbit-action.service.js";
+import { finishAIActivity, publishAIActivity, subscribeAIActivity, type AIActivityStep } from "../services/ai-activity.service.js";
 
 const messageSchema = z.object({
   role: z.enum(["user", "model"]),
@@ -25,6 +26,7 @@ const messageSchema = z.object({
 
 const chatSchema = z.object({
   conversationId: z.string().nullable().optional(),
+  activityId: z.string().uuid().optional(),
   model: z.enum(["gemini", "groq", "grok", "openrouter", "cloudflare", "huggingface", "custom"]).optional(),
   modelId: z.string().optional(),
   message: z.string().trim().min(1).max(2500).optional(),
@@ -360,6 +362,42 @@ export async function uploadChatDocument(req: Request, res: Response): Promise<v
   });
 }
 
+export async function streamAIActivity(req: Request, res: Response): Promise<void> {
+  const user = res.locals.user as AuthUser;
+  const activityId = String(req.params.id ?? "");
+  if (!z.string().uuid().safeParse(activityId).success) {
+    throw new AppError(400, "INVALID_AI_ACTIVITY_ID", "شناسه فعالیت معتبر نیست.");
+  }
+
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+
+  const unsubscribe = subscribeAIActivity(activityId, String(user._id), (event) => {
+    if (res.writableEnded) return;
+    if (event.type === "ready") res.write("event: ready\\ndata: {}\\n\\n");
+    else if (event.type === "activity") res.write("event: activity\\ndata: " + JSON.stringify(event.data) + "\\n\\n");
+    else {
+      res.write("event: done\\ndata: {}\\n\\n");
+      res.end();
+    }
+  });
+  if (!unsubscribe) {
+    res.write("event: error\\ndata: {}\\n\\n");
+    res.end();
+    return;
+  }
+
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) res.write(": keep-alive\\n\\n");
+  }, 15_000);
+  const close = () => { clearInterval(heartbeat); unsubscribe(); };
+  res.on("close", close);
+}
+
 export async function chatWithAI(req: Request, res: Response): Promise<void> {
   const parsed = chatSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -371,6 +409,9 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
   }
 
   const user = res.locals.user as AuthUser;
+  const activityId = parsed.data.activityId;
+  if (activityId) res.once("finish", () => finishAIActivity(activityId, String(user._id)));
+  const reportAIActivity = (step: AIActivityStep) => publishAIActivity(activityId, String(user._id), step);
   const timeZone = normalizeTimeZone(parsed.data.timeZone);
   const studentProfileContext = user.role === "student"
     ? await buildStudentProfileContext(user, user._id, timeZone)
@@ -489,6 +530,7 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
     localDate: parsed.data.localDate,
     studentProfileContext,
     orbitInstruction,
+    onActivity: activityId ? reportAIActivity : undefined,
   };
   const aiResult = exactTodayRead
     ? { text: await buildExactTodayPlanReply(user._id, parsed.data.localDate), planProposal: undefined, planDeletionProposal: undefined }
