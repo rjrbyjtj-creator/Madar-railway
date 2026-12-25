@@ -252,7 +252,7 @@ async function getToolResult(name: string, args: unknown): Promise<{ content: { 
         text: [
           "REPLIK connector is online.",
           "MCP transport: Streamable HTTP.",
-          "Enabled tools: get_connection_status, echo_test.",
+          "Enabled tools: get_connection_status, echo_test, web_search, web_fetch.",
           "Personal account or student data access: disabled.",
           "Write actions: disabled.",
           "Server time: " + status.serverTime,
