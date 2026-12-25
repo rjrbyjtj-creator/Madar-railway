@@ -52,13 +52,13 @@ export async function searchWeb(query: string, maxResults = 6): Promise<WebSearc
   if (!response.ok) throw new Error(`Search provider returned HTTP ${response.status}.`);
   const html = (await response.text()).slice(0, 2_500_000);
   const results: WebSearchResult[] = [];
-  const anchorPattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/gi;
+  const anchorPattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
   let match: RegExpExecArray | null;
   while ((match = anchorPattern.exec(html)) !== null) {
     const url = safeResultUrl(decodeHtml(match[1]));
     if (!url || results.some((item) => item.url === url)) continue;
     const afterAnchor = html.slice(anchorPattern.lastIndex, anchorPattern.lastIndex + 3000);
-    const snippetMatch = afterAnchor.match(/class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/(?:a|td)>/i);
+    const snippetMatch = afterAnchor.match(/class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|td)>/i);
     const snippet = cleanText(snippetMatch?.[1] ?? "", 700);
     results.push({
       title: cleanText(match[2], 220) || url,
