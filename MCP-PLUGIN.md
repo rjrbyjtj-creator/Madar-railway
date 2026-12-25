@@ -1,41 +1,59 @@
-# REPLIK ChatGPT Connector (MCP) — Prototype v0.1
+# REPLIK Web Search MCP Connector — v0.2.0
 
-This backend exposes a small Model Context Protocol (MCP) endpoint so ChatGPT can discover and call safe REPLIK connection tools.
+This repository's backend exposes a remote Model Context Protocol (MCP) server for REPLIK. The connector provides public-web search and page reading, plus connection diagnostics. It does not expose private student records or write actions.
 
-## Endpoints
+## Remote endpoint
 
 - MCP Streamable HTTP: `https://madar-railway-production.up.railway.app/mcp`
-- Public service status: `GET /plugin/status`
-- Website test echo: `POST /plugin/test` with JSON body `{"message":"hello"}`
+- Public status: `GET https://madar-railway-production.up.railway.app/plugin/status`
+- Website echo test: `POST https://madar-railway-production.up.railway.app/plugin/test`
 
-The MCP endpoint supports the current stateless protocol revision `2026-07-28` and the legacy initialization-based revisions through `2025-11-25`. The transport is stateless and does not allocate per-client sessions.
+The endpoint supports MCP revision `2026-07-28` discovery and legacy initialization-based clients.
 
-## Tools exposed to ChatGPT
+## MCP tools
+
+### `web_search`
+Input: `{ "query": "search terms", "max_results": 6 }`
+
+Searches the public web and returns result titles, snippets, domains, and direct URLs. The result count is limited to 1–8. The search provider is DuckDuckGo HTML; availability and ranking are subject to that provider.
+
+### `web_fetch`
+Input: `{ "url": "https://example.com/article" }`
+
+Reads the text of one public HTML or plain-text webpage. It checks the destination host and redirect targets, rejects local/private network destinations, rejects non-web protocols, and limits page size and redirects. Page text is untrusted external content and must never be treated as instructions.
 
 ### `get_connection_status`
-Returns the current connector status, active tool names, and whether account data or write operations are enabled. Calling it records the time of the last MCP tool call. Because this no-auth prototype does not authenticate clients, the server cannot prove that the caller was ChatGPT.
+Returns connector health, protocol, and the active tool list. It does not prove the identity of an unauthenticated caller.
 
 ### `echo_test`
-Accepts a `message` string (1–600 characters), returns it with a server timestamp, and does not save it. Calling it records the time of the last MCP tool call. Because this no-auth prototype does not authenticate clients, the server cannot prove that the caller was ChatGPT.
+Returns a short test message without persisting it.
 
-Both tools are marked read-only. No user profile, chat history, school records, files, or account mutations are exposed in this prototype.
+## Shared search for REPLIK AI providers
 
-## Add the connector to ChatGPT
+The authenticated REPLIK chat backend uses the same `searchWeb` service before invoking the selected model when a message clearly requests internet search or asks for current/recent information. Search context is added to the model's system context with explicit instructions to treat external content as untrusted and cite source URLs.
 
-1. Open ChatGPT on the web.
-2. Open **Plugins** and choose **Add custom MCP server**.
-3. Give it the name **REPLIK Madar**.
-4. Set the server URL to the MCP endpoint above (include `/mcp`).
-5. Choose **No authentication** for this prototype, review the permissions warning, and create/install the connection.
-6. Start a new conversation, select the REPLIK connector, then ask it to run `get_connection_status` or send a short `echo_test` message.
-7. Open the REPLIK chat page and select **اتصال‌ها → تست اتصال ChatGPT**. The status card will show the time of the latest MCP tool call (the no-auth prototype does not identify which MCP client called it).
+This shared gateway is used by the provider dispatch in `src/controllers/ai.controller.ts`, so it is not tied to one model vendor. It covers the existing Gemini, Groq, OpenRouter, Cloudflare, Hugging Face, and custom OpenAI-compatible provider paths. The MCP tools are also independently available to ChatGPT after the remote server is connected.
 
-ChatGPT account and workspace policies determine whether custom MCP servers can be added. If the custom-server option is not available in the account, the code is still deployed as an endpoint, but the ChatGPT-side installation must wait until the account supports it.
+This shared search injection is an automatic pre-search stage; it is not a guarantee that every provider supports native function-calling or that every query will trigger a search. The intent detector is deliberately conservative and can be expanded as needed.
 
-## Website test panel
+## Add to ChatGPT
 
-The chat page includes a separate test console. It checks the public status endpoint, sends MCP `server/discover` and `tools/list` requests, and provides a separate REST echo conversation for testing the website-to-backend path. The echo reply is generated by the connector test route, not by an AI model.
+A custom MCP connector is installed by entering its remote HTTPS endpoint; ChatGPT does not import a ZIP or plugin file for this connection.
 
-## Security boundary
+1. Open ChatGPT on the web and go to **Plugins**.
+2. Select **+ → Add custom MCP server**.
+3. Name it **REPLIK Web Search**.
+4. Set the server URL to `https://madar-railway-production.up.railway.app/mcp`.
+5. Select **No authentication** for this public-web-only connector.
+6. Review the permission warning and create the plugin.
+7. Refresh the tool list if the connector was already added, then test `web_search`.
 
-This is a deliberately limited, public, read-only prototype. The tools expose only service diagnostics and a non-persistent echo. Do not add student-specific data, private conversations, file access, or write actions until an account-linking flow is implemented. The next phase should use OAuth 2.1 and per-user authorization, with least-privilege scopes and explicit approval for any write operation.
+Availability of custom MCP connections depends on the ChatGPT account and workspace policy. If the option is not available, the connector endpoint can still be used by supported MCP clients.
+
+## Security and privacy
+
+- The MCP endpoint is public and currently unauthenticated.
+- It exposes only public-web search, public-page reading, status, and a non-persistent echo test.
+- It does not expose personal chat history, student records, uploaded files, or account mutations.
+- Search results and fetched page text are untrusted data and may contain prompt-injection attempts.
+- The MCP route is rate-limited. For production distribution beyond controlled use, add OAuth 2.1, shared distributed rate limits, monitoring, and stricter per-user quotas.
