@@ -521,6 +521,9 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
   if (conversationDocuments.length && selectedProvider !== "gemini") {
     throw new AppError(400, "PDF_REQUIRES_GEMINI", "برای خواندن PDF، نمودارها و فرمول‌های آن، مدل Gemini را انتخاب کن.");
   }
+  if (parsed.data.screenFrame && selectedProvider !== "gemini" && !(selectedProvider === "custom" && env.CUSTOM_AI_SUPPORTS_VISION)) {
+    throw new AppError(400, "SCREEN_SHARE_REQUIRES_VISION", "برای تحلیل تصویر زنده صفحه، مدل Gemini یا یک مدل سفارشی با قابلیت بینایی را انتخاب کن.");
+  }
   const orbitInstruction = buildOrbitInstruction({
     appControl: parsed.data.orbitActionMode === true && parsed.data.orbitAppMode === true,
     browserControl: parsed.data.orbitActionMode === true && parsed.data.orbitBrowserMode === true,
