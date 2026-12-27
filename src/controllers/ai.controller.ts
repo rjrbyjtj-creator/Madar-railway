@@ -462,7 +462,8 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
     /(امروز|فردا|پس.?فردا|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه|\d{1,2}[\/-]\d{1,2}|\d{4}-\d{2}-\d{2})/i.test(latestUserMessage);
   // Any student message mentioning a plan receives server-loaded plan context;
   // do not depend on a narrow phrase matcher before reading the database.
-  const plannerRelevant = user.role === "student" &&
+  const explicitWebSearchRequest = /(سرچ|جست.?و.?جو|جست.?جو|بگرد|پیدا\s*کن|توی اینترنت|در اینترنت|توی وب|در وب|وب.?سایت|منبع آنلاین|اخبار|خبرهای|جدیدترین|آخرین|قیمت روز|وضعیت فعلی|امروز|این هفته|امسال|\bsearch\b|\blook up\b|\bonline\b|\binternet\b|\blatest\b|\bcurrent\b|\btoday\b|\bnews\b|\bprice\b|\bweather\b|\brelease\b|\bversion\b)/i.test(latestUserMessage);
+  const plannerRelevant = !explicitWebSearchRequest && user.role === "student" &&
     (/(برنامه|پلن)/i.test(latestUserMessage) || isPlannerReviewRequest(latestUserMessage) || isPlannerCreateRequest(latestUserMessage) || isPlanDateFollowup);
   const createPlanMode = user.role === "student" &&
     (isPlannerCreateRequest(latestUserMessage) || isPlanDateFollowup);
@@ -494,9 +495,10 @@ export async function chatWithAI(req: Request, res: Response): Promise<void> {
 
   const exactTodayRead = user.role === "student" &&
     isExactTodayPlanReadRequest(latestUserMessage);
-  const shouldSearchInternet =
+  const shouldSearchInternet = explicitWebSearchRequest || (
     !plannerRelevant &&
-    /(سرچ|جست.?وجو|توی اینترنت|در اینترنت|وب.?سایت|منبع آنلاین|اخبار|خبرهای|جدیدترین|آخرین|قیمت روز|وضعیت فعلی|امروز|این هفته|امسال|\bsearch\b|\blook up\b|\bonline\b|\binternet\b|\blatest\b|\bcurrent\b|\btoday\b|\bnews\b|\bprice\b|\bweather\b|\brelease\b|\bversion\b)/i.test(latestUserMessage);
+    /(سرچ|جست.?وجو|توی اینترنت|در اینترنت|وب.?سایت|منبع آنلاین|اخبار|خبرهای|جدیدترین|آخرین|قیمت روز|وضعیت فعلی|امروز|این هفته|امسال|\bsearch\b|\blook up\b|\bonline\b|\binternet\b|\blatest\b|\bcurrent\b|\btoday\b|\bnews\b|\bprice\b|\bweather\b|\brelease\b|\bversion\b)/i.test(latestUserMessage)
+  );
   let webSearchContext: string | undefined;
   if (shouldSearchInternet) {
     try {
