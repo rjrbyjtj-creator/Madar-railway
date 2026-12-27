@@ -15,6 +15,14 @@ const clusterFingerprint = createHash("sha256")
   .digest("hex")
   .slice(0, 16);
 
+function isExplicitWebSearchRequest(body: any): boolean {
+  const message = typeof body?.message === "string"
+    ? body.message
+    : Array.isArray(body?.messages)
+      ? [...body.messages].reverse().find((item: any) => item?.role === "user")?.content ?? ""
+      : "";
+  return /(سرچ|جست.?و.?جو|جست.?جو|بگرد|پیدا\s*کن|توی اینترنت|در اینترنت|توی وب|در وب|وب.?سایت|منبع آنلاین|اخبار|خبرهای|جدیدترین|آخرین|قیمت روز|وضعیت فعلی|امروز|این هفته|امسال|\bsearch\b|\blook up\b|\bonline\b|\binternet\b|\blatest\b|\bcurrent\b|\btoday\b|\bnews\b|\bprice\b|\bweather\b|\brelease\b|\bversion\b)/i.test(message);
+}
 function forcedBackend(path: string, body: any): "railway" | "render" | null {
   // ORBIT voice transcription and custom OpenAI-compatible models are implemented
   // on Railway. Keep these requests there so the two-node random router cannot
@@ -22,6 +30,9 @@ function forcedBackend(path: string, body: any): "railway" | "render" | null {
   if (path === "/ai/transcribe" || path === "/ai/custom-model/test") return "railway";
   if (path === "/ai/chat" && body?.attachmentId) return "render";
   if (path === "/ai/chat" && body?.model === "custom") return "railway";
+  // Keep explicit web searches on Railway, where the shared search gateway runs.
+  // Render owns the queued exam flow and must not receive ordinary search requests.
+  if (path === "/ai/chat" && isExplicitWebSearchRequest(body)) return "railway";
   // CoArena credentials and its provider adapter live on Render only.
   if (path === "/ai/chat" && body?.model === "coarena") return "render";
   // These endpoints exist only on Render. Keep requests on their owning node
