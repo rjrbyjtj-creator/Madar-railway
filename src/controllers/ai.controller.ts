@@ -28,7 +28,7 @@ const messageSchema = z.object({
 const chatSchema = z.object({
   conversationId: z.string().nullable().optional(),
   activityId: z.string().uuid().optional(),
-  model: z.enum(["gemini", "groq", "grok", "openrouter", "cloudflare", "huggingface", "custom"]).optional(),
+  model: z.enum(["replik", "gemini", "groq", "grok", "openrouter", "cloudflare", "huggingface", "custom"]).optional(),
   modelId: z.string().optional(),
   message: z.string().trim().min(1).max(2500).optional(),
   persona: z.enum(["balanced", "friendly", "buddy", "witty"]).optional(),
